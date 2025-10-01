@@ -2,8 +2,7 @@
 
 Works with a chat model with tool calling support.
 """
-
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from typing import Dict, List, Literal, cast
 
 from langchain_core.messages import AIMessage
@@ -11,10 +10,13 @@ from langgraph.graph import StateGraph
 from langgraph.prebuilt import ToolNode
 from langgraph.runtime import Runtime
 
+
 from react_agent.context import Context
 from react_agent.state import InputState, State
 from react_agent.tools import TOOLS
 from react_agent.utils import load_chat_model
+# Bonus : setting up an anonymizer
+# from react_agent.anonymizer import langsmith_client
 
 # Define the function that calls the model
 
@@ -33,12 +35,13 @@ async def call_model(
     Returns:
         dict: A dictionary containing the model's response message.
     """
+
     # Initialize the model with tool binding. Change the model or add more tools here.
     model = load_chat_model(runtime.context.model).bind_tools(TOOLS)
 
     # Format the system prompt. Customize this to change the agent's behavior.
     system_message = runtime.context.system_prompt.format(
-        system_time=datetime.now(tz=UTC).isoformat()
+        system_time=datetime.now(tz=timezone.utc).isoformat()
     )
 
     # Get the model's response
@@ -46,6 +49,7 @@ async def call_model(
         AIMessage,
         await model.ainvoke(
             [{"role": "system", "content": system_message}, *state.messages]
+            # langsmith_extra={"client": langsmith_client}
         ),
     )
 
@@ -66,8 +70,7 @@ async def call_model(
 
 # Define a new graph
 
-builder = StateGraph(State, input_schema=InputState, context_schema=Context)
-
+builder = StateGraph(State, input=InputState, context_schema=Context)
 # Define the two nodes we will cycle between
 builder.add_node(call_model)
 builder.add_node("tools", ToolNode(TOOLS))
@@ -113,4 +116,9 @@ builder.add_conditional_edges(
 builder.add_edge("tools", "call_model")
 
 # Compile the builder into an executable graph
-graph = builder.compile(name="ReAct Agent")
+# You can customize this by adding interrupt points for state updates
+graph = builder.compile(
+    interrupt_before=[],  # Add node names here to update state before they're called
+    interrupt_after=[],  # Add node names here to update state after they're called
+)
+graph.name = "ReAct Agent"  # This customizes the name in LangSmith
