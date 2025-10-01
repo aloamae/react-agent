@@ -1,17 +1,6 @@
 from langchain_chroma import Chroma
 from chromadb.utils import embedding_functions
 from langchain_core.documents import Document
-import os
-from dotenv import load_dotenv
-
-# Charger le fichier .env
-load_dotenv()
-
-# Récupérer les variables
-openai_key = os.getenv("OPENAI_API_KEY")
-MISTRAL_API_KEY = os.getenv("MISTRAL_API_KEY")
-
-
 
 class LangChainChromaEmbeddings:
     def __init__(self):
@@ -22,11 +11,11 @@ class LangChainChromaEmbeddings:
         return self.embd(docs)
 embeddings=LangChainChromaEmbeddings()
 
+
 vector_store = Chroma(
     collection_name="example_collection",
-    embedding_function=embeddings
+    embedding_function=embeddings,
 )
-
 
 documents=[
     Document("LangChain invokes LLMs"),
